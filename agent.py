@@ -106,15 +106,15 @@ class SearchAgent:
         Args:
             active_algo: 'BFS', 'DFS', or 'UCS'
         """
-        self.plan = []  # Sequence of actions to execute
-        self.active_algo = active_algo  # 'BFS', 'DFS', or 'UCS'
+        self.plan = []  # Step 1.3: Empty plan list
+        self.active_algo = active_algo  # Step 1.3: Config string
         self.grid_size = None
         self.walls = None
         self.all_food = None
     
     def sense_and_act(self, percept: dict) -> str:
         """
-        Generate a plan if none exists, then execute the next action.
+        Step 1.3: Generate a plan if none exists, then execute the next action.
         """
         # Update world model from percept
         self.grid_size = percept.get('grid_size', (10, 10))
@@ -122,11 +122,11 @@ class SearchAgent:
         self.all_food = percept.get('all_food', [])
         agent_pos = tuple(percept.get('agent_pos', [0, 0]))
         
-        # If plan is empty, generate a new plan
+        # If plan is empty, generate a new plan (Step 1.3)
         if not self.plan:
-            # Find closest food
+            # If no food left, stay in place
             if not self.all_food:
-                return 'Stay'  # No food left
+                return 'Stay'
             
             # Find closest food by Manhattan distance
             closest_food = None
@@ -141,7 +141,7 @@ class SearchAgent:
             if closest_food is None:
                 return 'Stay'
             
-            # Generate plan using selected algorithm
+            # Generate plan using selected algorithm (Step 1.2)
             if self.active_algo == 'BFS':
                 self.plan = self.bfs_search(agent_pos, closest_food, self.walls, self.grid_size)
             elif self.active_algo == 'DFS':
@@ -155,20 +155,23 @@ class SearchAgent:
             if not self.plan:
                 return 'Stay'
         
-        # Return the next action from the plan
+        # Return the next action from the plan (Step 1.3)
         return self.plan.pop(0)
     
+    # ============================================================
+    # Step 1.2: BFS Implementation
+    # ============================================================
     def bfs_search(self, start_pos, goal_pos, walls, grid_size):
         """
-        Breadth-First Search - uses FIFO queue.
+        Breadth-First Search - uses FIFO queue (deque.popleft()).
         Returns a list of actions (strings) from start to goal.
         """
         width, height = grid_size
         wall_set = set(walls)
         
-        # Queue stores (position, path)
+        # FIFO queue stores (position, path)
         queue = deque([(start_pos, [])])
-        visited = {start_pos}
+        visited = {start_pos}  # Reached set (Graph Search)
         
         directions = [
             ((0, 1), 'Up'),
@@ -178,7 +181,7 @@ class SearchAgent:
         ]
         
         while queue:
-            position, path = queue.popleft()
+            position, path = queue.popleft()  # FIFO
             
             if position == goal_pos:
                 return path
@@ -199,17 +202,20 @@ class SearchAgent:
         
         return None  # No path found
     
+    # ============================================================
+    # Step 1.2: DFS Implementation
+    # ============================================================
     def dfs_search(self, start_pos, goal_pos, walls, grid_size):
         """
-        Depth-First Search - uses LIFO stack.
+        Depth-First Search - uses LIFO stack (list.pop()).
         Returns a list of actions (strings) from start to goal.
         """
         width, height = grid_size
         wall_set = set(walls)
         
-        # Stack stores (position, path)
+        # LIFO stack stores (position, path)
         stack = [(start_pos, [])]
-        visited = {start_pos}
+        visited = {start_pos}  # Reached set (Graph Search)
         
         directions = [
             ((0, 1), 'Up'),
@@ -219,7 +225,7 @@ class SearchAgent:
         ]
         
         while stack:
-            position, path = stack.pop()
+            position, path = stack.pop()  # LIFO
             
             if position == goal_pos:
                 return path
@@ -240,9 +246,13 @@ class SearchAgent:
         
         return None  # No path found
     
+    # ============================================================
+    # Step 1.2: UCS Implementation
+    # ============================================================
     def ucs_search(self, start_pos, goal_pos, walls, grid_size):
         """
-        Uniform-Cost Search - uses priority queue ordered by path cost.
+        Uniform-Cost Search - uses priority queue (heapq.heappop()).
+        Ordered by total path cost g(n).
         Returns a list of actions (strings) from start to goal.
         """
         width, height = grid_size
@@ -251,7 +261,7 @@ class SearchAgent:
         # Priority queue stores (cost, position, path)
         # All moves cost 1 in this grid
         pq = [(0, start_pos, [])]
-        visited = {start_pos: 0}  # position -> cost
+        visited = {start_pos: 0}  # position -> cost (reached set)
         
         directions = [
             ((0, 1), 'Up'),
@@ -261,7 +271,7 @@ class SearchAgent:
         ]
         
         while pq:
-            cost, position, path = heapq.heappop(pq)
+            cost, position, path = heapq.heappop(pq)  # Priority queue
             
             if position == goal_pos:
                 return path
