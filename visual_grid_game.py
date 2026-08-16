@@ -1,6 +1,7 @@
 # visual_grid_game.py
 import random
 import tkinter as tk
+from agent import SimpleReflexAgent, ModelBasedAgent, SearchAgent
 
 
 class VisualGridHuntGame:
@@ -56,7 +57,11 @@ class VisualGridHuntGame:
             'collision': self.collision,
             'score': self.score,
             'remaining_food': len(self.food_positions),
-            'smells_toxin': tuple(self.agent_pos) in self.toxic_traps
+            'smells_toxin': tuple(self.agent_pos) in self.toxic_traps,
+            # NEW KEYS FOR SEARCH AGENT:
+            'grid_size': (self.width, self.height),
+            'walls': list(self.walls),
+            'all_food': list(self.food_positions)
         }
 
     def execute_action(self, action: str):
@@ -127,6 +132,18 @@ class GridGameGUI:
         self.label = tk.Label(root, text="Score: 0 | Steps: 0", font=("Arial", 14))
         self.label.pack(pady=10)
 
+        # Create agent selection dropdown with SearchAgent options
+        self.agent_var = tk.StringVar(value="random")
+        agent_frame = tk.Frame(root)
+        agent_frame.pack(pady=5)
+        
+        tk.Label(agent_frame, text="Agent Type:", font=("Arial", 12)).pack(side=tk.LEFT, padx=5)
+        
+        agent_menu = tk.OptionMenu(agent_frame, self.agent_var, 
+                                   "random", "simple", "model", 
+                                   "bfs", "dfs", "ucs")
+        agent_menu.pack(side=tk.LEFT, padx=5)
+        
         self.btn = tk.Button(root, text="Start Simulation", command=self.run_loop, font=("Arial", 12), bg="#000066",
                              fg="white")
         self.btn.pack(pady=5)
@@ -180,21 +197,71 @@ class GridGameGUI:
                                 outline="#1e3a8a")
 
     def run_loop(self):
+        """Run the simulation with the selected agent type."""
         self.btn.config(state="disabled")
-
+        
+        # Get selected agent type
+        agent_type = self.agent_var.get()
+        
+        # Initialize agent based on selection
+        agent = None
+        agent_name = ""
+        
+        if agent_type == "simple":
+            agent = SimpleReflexAgent()
+            agent_name = "Simple Reflex Agent"
+        elif agent_type == "model":
+            agent = ModelBasedAgent()
+            agent_name = "Model-Based Agent"
+        elif agent_type == "bfs":
+            agent = SearchAgent(active_algo='BFS')
+            agent_name = "BFS Search Agent"
+        elif agent_type == "dfs":
+            agent = SearchAgent(active_algo='DFS')
+            agent_name = "DFS Search Agent"
+        elif agent_type == "ucs":
+            agent = SearchAgent(active_algo='UCS')
+            agent_name = "UCS Search Agent"
+        else:
+            agent_name = "Random Agent"
+        
         def step():
             if not self.env.is_done():
-                action = random.choice(['Up', 'Down', 'Left', 'Right'])
-                self.env.execute_action(action)
-
+                # Get percept
+                percept = self.env.get_percept()
+                
+                if agent_type == "random":
+                    # Random action
+                    action = random.choice(['Up', 'Down', 'Left', 'Right'])
+                else:
+                    # Get agent action
+                    action = agent.sense_and_act(percept)
+                
+                # Execute action (skip 'Stay')
+                if action != 'Stay':
+                    self.env.execute_action(action)
+                
+                # Update display
                 self.draw_grid()
-                self.label.config(text=f"Score: {self.env.score} | Steps: {self.env.steps} | Action: {action}")
+                
+                # Update label with agent info
+                agent_info = f" | Agent: {agent_name}" if agent_type != "random" else ""
+                self.label.config(
+                    text=f"Score: {self.env.score} | Steps: {self.env.steps} | Action: {action}{agent_info}"
+                )
+                
+                # Continue loop
                 self.root.after(250, step)
             else:
-                end_text = f"Collision! Game Over! Final Score: {self.env.score}" if self.env.collision else f"Finished! Final Score: {self.env.score}"
+                # Game over
+                if self.env.collision:
+                    end_text = f"Collision! Game Over! Final Score: {self.env.score}"
+                else:
+                    end_text = f"Finished! Final Score: {self.env.score}"
+                
                 self.label.config(text=end_text)
                 self.btn.config(state="normal")
-
+        
         step()
 
 
